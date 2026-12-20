@@ -1,12 +1,15 @@
-{% set name = "daemontools-encore" %}
-{% set version = "1.11" %}
+schema_version: 1
+
+context:
+  name: daemontools-encore
+  version: "1.11"
 
 package:
-  name: {{ name }}
-  version: "{{ version }}"
+  name: daemontools-encore
+  version: ${{ version }}
 
 source:
-  url: https://untroubled.org/daemontools-encore/{{ name }}-{{ version }}.tar.gz
+  url: https://untroubled.org/daemontools-encore/${{ name }}-${{ version }}.tar.gz
   sha256: 3bab6cf1de2bdefa607d42a8f50577f2664b6a29b273b98cd0b3b8f7781d8b72
   patches:
     # The 1.11 tarball lists setuser.8 in MAN but does not ship it; taken
@@ -21,23 +24,24 @@ source:
 
 build:
   number: 0
-  skip: true  # [not linux]
+  skip:
+    - not linux
 
 requirements:
   build:
-    - {{ compiler('c') }}
-    - {{ stdlib("c") }}
+    - ${{ compiler('c') }}
+    - ${{ stdlib("c") }}
     - make
 
-test:
-  commands:
-    - test -f ${PREFIX}/bin/multilog
+tests:
+  - script:
+      - test -f ${PREFIX}/bin/multilog
 
 about:
-  home: https://untroubled.org/daemontools-encore
   license: MIT
-  summary: "Collection of tools for managing UNIX services"
+  summary: Collection of tools for managing UNIX services
   license_file: LICENSE
+  homepage: https://untroubled.org/daemontools-encore
 
 extra:
   recipe-maintainers:
