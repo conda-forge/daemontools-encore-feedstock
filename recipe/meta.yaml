@@ -10,6 +10,10 @@ source:
   sha256: 3bab6cf1de2bdefa607d42a8f50577f2664b6a29b273b98cd0b3b8f7781d8b72
   patches:
     - ldflags.patch
+    # Use $CC/$CFLAGS, and compile as gnu89: the K&R-era sources rely on
+    # `int (*)()` being unprototyped (C23, GCC 15's default, reads it as
+    # (void)), and the try*.c feature probes use implicit int, which GCC 14+
+    # rejects outside C89 and would silently select the fallback code paths
     - cflags.patch
 
 build:
