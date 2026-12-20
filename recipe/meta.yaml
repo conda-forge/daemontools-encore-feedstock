@@ -9,6 +9,9 @@ source:
   url: https://untroubled.org/daemontools-encore/{{ name }}-{{ version }}.tar.gz
   sha256: 3bab6cf1de2bdefa607d42a8f50577f2664b6a29b273b98cd0b3b8f7781d8b72
   patches:
+    # The 1.11 tarball lists setuser.8 in MAN but does not ship it; taken
+    # from upstream master
+    - 0001-Add-setuser.8-man-page.patch
     - ldflags.patch
     # Use $CC/$CFLAGS, and compile as gnu89: the K&R-era sources rely on
     # `int (*)()` being unprototyped (C23, GCC 15's default, reads it as
