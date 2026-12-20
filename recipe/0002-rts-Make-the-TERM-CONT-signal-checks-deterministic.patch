@@ -1,0 +1,93 @@
+From ed38df6c44e786785bd9e336f6c8f34774283edd Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Sun, 20 Dec 2026 21:51:27 +0100
+Subject: [PATCH] rts: Make the TERM+CONT signal checks deterministic
+
+supervise stops a service by sending TERM immediately followed by CONT,
+and sleeper exits on TERM. Depending on scheduling, sleeper reports
+"Caught CONT" before "Caught TERM" (both pending when it next runs),
+after it (CONT arrives while the TERM handler runs), or not at all
+(sleeper exits before CONT is sent), so the "supervise stops log after
+main" and "svc sends right signals" checks fail intermittently (#25).
+
+Filter the output of those checks so that a CONT reported next to a
+TERM is dropped, and expect only the TERM.
+---
+ rts.tests/00-preamble.sh     | 10 ++++++++++
+ rts.tests/supervise-stop.exp |  1 -
+ rts.tests/supervise-stop.sh  |  2 +-
+ rts.tests/svc.exp            |  1 -
+ rts.tests/svc.sh             |  2 +-
+ 5 files changed, 12 insertions(+), 4 deletions(-)
+
+diff --git a/rts.tests/00-preamble.sh b/rts.tests/00-preamble.sh
+index 61d8d70..58518c3 100644
+--- a/rts.tests/00-preamble.sh
++++ b/rts.tests/00-preamble.sh
+@@ -17,6 +17,16 @@ filter_svstat() {
+     sed -e 's/[0-9]* seconds/x seconds/' -e 's/pid [0-9]*/pid x/'
+ }
+ 
++# supervise stops a service by sending TERM immediately followed by CONT.
++# sleeper exits on TERM, so whether it reports CONT before TERM, after it, or
++# not at all depends on scheduling; drop any CONT reported next to a TERM.
++filter_termcont() {
++    awk '$0 == "Caught CONT" { if (prev != "Caught TERM") held = 1; next }
++        { if (held && $0 != "Caught TERM") print "Caught CONT"; held = 0
++          print; prev = $0 }
++        END { if (held) print "Caught CONT" }'
++}
++
+ waituntil() {
+     until "$@"
+     do
+diff --git a/rts.tests/supervise-stop.exp b/rts.tests/supervise-stop.exp
+index 906fc1c..4bbc1f9 100644
+--- a/rts.tests/supervise-stop.exp
++++ b/rts.tests/supervise-stop.exp
+@@ -2,6 +2,5 @@
+ in stop
+ 
+ --- supervise stops log after main
+-Caught CONT
+ Caught TERM
+ 
+diff --git a/rts.tests/supervise-stop.sh b/rts.tests/supervise-stop.sh
+index 6ec29fc..b2068d1 100644
+--- a/rts.tests/supervise-stop.sh
++++ b/rts.tests/supervise-stop.sh
+@@ -11,7 +11,7 @@ echo
+ echo '--- supervise stops log after main'
+ ( echo '#!/bin/sh'; echo 'exec ../../sleeper' ) >test.sv/log
+ chmod +x test.sv/log
+-supervise test.sv
++supervise test.sv | filter_termcont
+ wait
+ rm -f test.sv/log
+ echo
+diff --git a/rts.tests/svc.exp b/rts.tests/svc.exp
+index 71865bd..4b93b92 100644
+--- a/rts.tests/svc.exp
++++ b/rts.tests/svc.exp
+@@ -8,5 +8,4 @@ Caught QUIT
+ Caught USR1
+ Caught USR2
+ Caught WINCH
+-Caught CONT
+ Caught TERM
+diff --git a/rts.tests/svc.sh b/rts.tests/svc.sh
+index c26984d..2a2be7f 100644
+--- a/rts.tests/svc.sh
++++ b/rts.tests/svc.sh
+@@ -2,7 +2,7 @@
+ chmod 755 test.sv/run
+ 
+ echo '--- svc sends right signals'
+-supervise test.sv &
++supervise test.sv | filter_termcont &
+ sleep 1
+ svc -a test.sv
+ sleep 1
+-- 
+2.55.0
+

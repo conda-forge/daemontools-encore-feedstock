@@ -21,6 +21,11 @@ source:
     # (void)), and the try*.c feature probes use implicit int, which GCC 14+
     # rejects outside C89 and would silently select the fallback code paths
     - cflags.patch
+    # The rts checks of svc -d / supervise stopping the log expect sleeper to
+    # report the CONT that follows TERM, which is racy (it may come after the
+    # TERM or not at all); not fixed upstream, see
+    # https://github.com/bruceg/daemontools-encore/issues/25
+    - 0002-rts-Make-the-TERM-CONT-signal-checks-deterministic.patch
 
 build:
   number: 0
